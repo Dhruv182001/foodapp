@@ -1,9 +1,7 @@
-from fastapi import FastAPI, HTTPException
-
-
 import psycopg
 from psycopg.rows import dict_row
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
 
 app = FastAPI(title="FoodApp API")
 
@@ -43,6 +41,7 @@ def get_restaurant(restaurant_id: int):
         raise HTTPException(status_code=404, detail="Restaurant not found")
     return row
 
+
 @app.get("/restaurants/{restaurant_id}/menu")
 def get_menu(restaurant_id: int):
     with get_connection() as conn:
@@ -56,3 +55,20 @@ def get_menu(restaurant_id: int):
             (restaurant_id,),
         ).fetchall()
     return items
+
+
+class RestaurantIn(BaseModel):
+    name: str
+    city: str
+    rating: float = 0
+
+
+@app.post("/restaurants", status_code=201)
+def create_restaurant(data: RestaurantIn):
+    with get_connection() as conn:
+        row = conn.execute(
+            "INSERT INTO restaurants (name, city, rating) VALUES (%s, %s, %s) "
+            "RETURNING id, name, city, rating, is_open",
+            (data.name, data.city, data.rating),
+        ).fetchone()
+    return row
